@@ -1,0 +1,44 @@
+==============================================================================
+ WINDOWS SERVER 2012 / 2012 R2  -  READ THIS FIRST
+==============================================================================
+
+ STATUS: NO MICROSOFT FIX EXISTS ON THIS MEDIA OR ANYWHERE ELSE.
+
+ Windows Server 2012 and 2012 R2 Extended Security Updates ended in October 2026.
+ The Microsoft Security Update Guide (December 2026) lists no 2012 / 2012 R2 update
+ for:
+    CVE-2026-142748  .NET Framework / ASP.NET RCE ("NemesIIS")
+    CVE-2026-105519  IIS RCE / authentication bypass
+    CVE-2026-145705  HTTP.sys information disclosure ("IIS2Bleed")
+ Microsoft does not assess out-of-support versions, so "not listed" does NOT mean
+ "not affected". Treat an Internet- or user-facing IIS on 2012 / 2012 R2 as VULNERABLE.
+
+ Everything below is a MITIGATION. It reduces the chance of exploitation.
+ It does NOT remove the vulnerability. Do not report these servers as remediated.
+
+ ------------------------------------------------------------------------------
+ STEP 1 - Measure the exposure (read-only)
+   START-HERE.cmd > 6   or   Scripts\Assess-IISExposure.ps1
+   Shows: sites and bindings, Forms authentication / URL authorization in
+   web.config (CVE-2026-105519 precondition), HTTP.sys listeners, inbound
+   firewall rules on web / WinRM ports.
+
+ STEP 2 - Mitigations, from most to least effective (administrator decision)
+   M1  Network isolation: allow 80/443 only from the networks that need it
+       (Windows Firewall, NSX distributed firewall, upstream firewall).
+       No direct Internet exposure.
+   M2  Reverse proxy / WAF in front of IIS (patched OS), enforcing
+       authentication and normalizing URLs before they reach IIS.
+   M3  Do not rely only on IIS URL authorization / Forms authentication;
+       enforce access control in the application as well.
+   M4  Keep IIS request filtering strict (allowDoubleEscaping=false, the default).
+   M5  Restrict WinRM (5985/5986) and other HTTP.sys listeners to management networks.
+   M6  Stop sites that are not needed (never done automatically by this toolbox).
+   M7  Monitor IIS logs for unusual paths and authentication anomalies;
+       increase EDR / antivirus alerting on w3wp.exe child processes.
+
+ STEP 3 - Real remediation
+   Migrate the IIS / ASP.NET workload to Windows Server 2019, 2022 or 2025, then
+   patch it with this toolbox. Third-party end-of-life micropatch vendors may
+   exist; evaluate them yourself (not included, not verified by this toolbox).
+==============================================================================

@@ -1,0 +1,14 @@
+# Build output: ISOs, Microsoft packages, staging (published as Release assets, never in Git)
+Output/
+_release/
+*.iso
+*.msu
+*.cab
+*.part[0-9]*
+
+# Test lab: VMs, eval ISOs, run results, logs, credentials
+TestLab/ISO/
+TestLab/VMs/
+TestLab/Results/
+TestLab/lab-credentials.txt
+*.log

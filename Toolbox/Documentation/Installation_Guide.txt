@@ -1,0 +1,86 @@
+﻿==============================================================================
+ INSTALLATION GUIDE - Windows Offline Security Toolbox 2026
+==============================================================================
+
+0. BEFORE YOU START
+   - Snapshot the VM (vSphere: Take Snapshot, without memory is fine).
+     Remove the snapshot after a few days of normal operation.
+   - Free space on C: at least 10 GB for the cumulative update.
+   - Plan a restart. The IIS fix (CVE-2026-105519) protects you ONLY after the restart.
+   - Clusters / load balancers: patch one node at a time and drain it first.
+   - Run from the VM console or RDP. In a remote PowerShell (WinRM) session the
+     installer automatically uses DISM, because wusa.exe does not work there.
+   - Remote session: NEVER restart with Restart-Computer from inside that same session.
+     On Server 2019 (tested) Windows then rolls the cumulative update back at boot
+     (0x800f0922, Per-User Registry Installer). Use -Restart, or close the session and
+     restart from the console / Restart-Computer -ComputerName from another machine.
+
+1. ATTACH THE ISO (VMware ESXi / vCenter)
+   - Upload Windows_Offline_Security_Toolbox_2026.iso to a datastore.
+   - VM > Edit Settings > CD/DVD drive 1 > "Datastore ISO File" > select the ISO,
+     tick "Connected" (and "Connect At Power On" if you will restart).
+   - In Windows the disc appears as a DVD drive (label WINSEC_TOOLBOX_2026).
+   - Alternative: copy the ISO into the VM and double-click it (Windows 8/2012+).
+
+2. CHECK THE MACHINE (read-only)
+   START-HERE.cmd (Run as administrator) > 1 and 2
+   You see the OS, build, .NET version, IIS / ASP.NET, Forms authentication use,
+   and which KBs apply.
+
+3. DRY RUN (read-only)
+   Menu 3, or:  powershell -ExecutionPolicy Bypass -File D:\Scripts\Install-OfflineUpdates.ps1 -DryRun
+   The dry run also verifies SHA-256 and the Microsoft signature of every file
+   it would install.
+
+4. INSTALL
+   Menu 4, or:  ...\Install-OfflineUpdates.ps1 -Install [-Restart] [-Force]
+   - Order: servicing stack first (Server 2016: KB5134638; 2019/2022: taken from inside
+     the cumulative package), then the OS cumulative update, then the .NET update.
+   - The cumulative update can take 20-60 minutes. Do not interrupt it.
+   - Exit codes: 0 = done, 3010 = restart required, 1 = a package failed,
+     2 = OS not covered, 3 = OS out of support (2012/R2), 5 = not admin,
+     6 = media file failed verification, 7 = restart already pending.
+   - A restart-time verification is scheduled automatically (task
+     "OfflineSecurityToolbox-VerifyAfterReboot", removes itself).
+
+5. RESTART
+   Restart the VM from the console, RDP, vCenter (Restart Guest), or with -Restart.
+   The first boot after a cumulative update is slower (configuring updates) and can restart twice.
+
+6. VERIFY
+   Menu 5, or:  ...\Verify-CVE-Remediation.ps1 [-OutputPath \\server\share\reports]
+   Status per CVE:
+     REMEDIATED        running OS build / .NET file versions are at or after Microsoft's fixed build
+     NOT-AFFECTED      Microsoft does not list this OS as affected
+     PENDING-RESTART   update installed, restart not done yet - still vulnerable
+     NOT-REMEDIATED    fix missing (or installed but not effective - see CBS.log)
+     NO-FIX-AVAILABLE  out-of-support OS (2012 / 2012 R2): mitigations only
+   Reports: C:\ProgramData\OfflineSecurityToolbox\Reports\<COMPUTER>_CVE-Report_<date>.txt/.csv/.html
+
+7. IF SOMETHING FAILS
+   - Logs: C:\ProgramData\OfflineSecurityToolbox\Logs (installer log, DISM log, WUSA .evtx)
+   - Windows: C:\Windows\Logs\CBS\CBS.log
+   - Report says ROLLED BACK BY WINDOWS AT RESTART: the update installed but Windows undid it while
+     restarting. Run the installer again and restart cleanly (see section 0). Tested: the second run sticks.
+   - 0x800f0922 / 0x800f081f: often lack of space on the System Reserved partition, or component store
+     corruption: DISM /Online /Cleanup-Image /RestoreHealth needs a source offline (mount a matching ISO).
+   - "Not applicable": a newer update is already installed, or a prerequisite is missing.
+   - Rollback: revert the VM snapshot, or
+     DISM /Online /Get-Packages | findstr /i KB5143... then DISM /Online /Remove-Package /PackageName:<name>
+     (.NET updates: Programs and Features > View installed updates).
+   - Try the superseded 8 Dec LCU only if the out-of-band one cannot be installed:
+     Install-OfflineUpdates.ps1 -Install -UseSupersededLCU  (it does NOT fix CVE-2026-105519).
+
+8. WINDOWS SERVER 2012 / 2012 R2
+   There is no Microsoft fix. Read Windows_Server_2012\IIS_Mitigations\READ_ME_FIRST.txt and run
+   menu 6 (Assess-IISExposure.ps1, read-only).
+
+9. SPECIAL CASES
+   - Server 2025 hotpatch-enrolled machines (Azure Edition / Arc): Microsoft also released hotpatches
+     (KB5143588, KB5134633) that are NOT on this media. The standard LCU KB5143580 still works but
+     requires a restart.
+   - Windows 10/11: this media carries the .NET packages from the original list. The Windows 10/11
+     cumulative updates that fix the IIS / HTTP.sys CVEs (KB5143583, KB5143579, KB5143578) are NOT on
+     this media; the verification report will show them as NOT-REMEDIATED if missing.
+   - .NET 5+ / .NET Core / modern .NET are not affected by CVE-2026-142748.
+==============================================================================
